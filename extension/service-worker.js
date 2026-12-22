@@ -13,6 +13,7 @@ const MOTIF_ONGLET_ROLL20 = "https://app.roll20.net/editor*";
 let ws = null;
 let delaiReconnexion = 1000;
 let reconnexionPrevue = null;
+let langue = null; // donnée par PJPoche ; à défaut, celle du navigateur
 
 // ------------------------------------------------------------
 // Connexion au relais
@@ -46,6 +47,10 @@ function connecter() {
     }
     if (msg.type === "ping") {
       envoyer({ type: "pong" });
+      if (msg.langue && msg.langue !== langue) {
+        langue = msg.langue;
+        afficherEtat(true);
+      }
       return;
     }
     if (["commande", "diagnostic", "boutons", "resume", "pv"].includes(msg.type)) {
@@ -82,8 +87,11 @@ function envoyer(objet) {
 function afficherEtat(connecte) {
   chrome.action.setBadgeText({ text: connecte ? "ON" : "OFF" });
   chrome.action.setBadgeBackgroundColor({ color: connecte ? "#2e7d32" : "#9e9e9e" });
+  const francais = langue ? langue === "fr" : /^fr/i.test(navigator.language);
   chrome.action.setTitle({
-    title: connecte ? "PJPoche : relié au relais" : "PJPoche : relais introuvable (lancez PJPoche)",
+    title: francais
+      ? connecte ? "PJPoche : relié" : "PJPoche : introuvable (lancez PJPoche)"
+      : connecte ? "PJPoche: connected" : "PJPoche: not found (start PJPoche)",
   });
 }
 
@@ -137,7 +145,7 @@ chrome.alarms.onAlarm.addListener((alarme) => {
 chrome.runtime.onMessage.addListener((msg, _expediteur, repondre) => {
   if (msg && msg.type === "signe-de-vie") {
     connecter();
-    repondre({ relais: Boolean(ws && ws.readyState === WebSocket.OPEN) });
+    repondre({ relais: Boolean(ws && ws.readyState === WebSocket.OPEN), langue });
   }
 });
 

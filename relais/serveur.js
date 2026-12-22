@@ -147,6 +147,9 @@ const serveurHttp = http.createServer(async (req, res) => {
 // WebSockets
 // ------------------------------------------------------------
 
+/** Langue de la barre des fiches dans Roll20 : LANGUE=en, sinon celle du système. */
+const LANGUE = process.env.LANGUE || (/^fr/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? "fr" : "en");
+
 const wss = new WebSocketServer({ noServer: true });
 
 /** La connexion de l'extension (une seule : la plus récente gagne). */
@@ -206,7 +209,9 @@ function brancherPont(ws) {
   console.log("[pont] extension connectée");
   diffuserEtat();
 
-  const ping = setInterval(() => envoyer(ws, { type: "ping" }), INTERVALLE_PING_MS);
+  const pinger = () => envoyer(ws, { type: "ping", langue: LANGUE });
+  pinger();
+  const ping = setInterval(pinger, INTERVALLE_PING_MS);
 
   ws.on("message", (donnees) => {
     let msg;

@@ -11,6 +11,28 @@
 
   const EST_CADRE_PRINCIPAL = window === window.top;
 
+  // Textes affichés dans la page. Les erreurs partent en français : le téléphone les traduit.
+  const TEXTES = {
+    fr: {
+      niveau: (n) => `niveau ${n}`,
+      barre: "Fiches des personnages (PJPoche)",
+      ranger: (perso) => `Ranger la fiche de ${perso}`,
+      afficher: (perso) => `Afficher la fiche de ${perso}`,
+      toutRanger: "Tout ranger",
+      aideToutRanger: "Libérer l'écran. Les fiches restent ouvertes pour les téléphones.",
+    },
+    en: {
+      niveau: (n) => `level ${n}`,
+      barre: "Character sheets (PJPoche)",
+      ranger: (perso) => `Hide ${perso}'s sheet`,
+      afficher: (perso) => `Show ${perso}'s sheet`,
+      toutRanger: "Hide all",
+      aideToutRanger: "Clears the screen. The sheets stay open for the phones.",
+    },
+  };
+  let langue = /^fr/i.test(navigator.language) ? "fr" : "en"; // puis celle choisie dans PJPoche
+  const changerLangue = (l) => (langue = TEXTES[l] ? l : langue);
+
   // ------------------------------------------------------------
   // Trouver le chat
   // ------------------------------------------------------------
@@ -292,7 +314,7 @@
     const resultat = await envoyerDansChat(texte, enTantQue, niveau || null);
     if (resultat.ok && enTantQue && annonce) {
       try {
-        annoncer(enTantQue, resultat.niveau ? `${annonce} (niveau ${resultat.niveau})` : annonce);
+        annoncer(enTantQue, resultat.niveau ? `${annonce} (${TEXTES[langue].niveau(resultat.niveau)})` : annonce);
       } catch {
         // Le jet est parti : une étiquette manquante ne doit pas le faire passer pour un échec.
       }
@@ -736,7 +758,7 @@
       if (!fiches.some((f) => f.fenetre === fenetre) || fenetre.style.zIndex !== plan) sortirFiche(fenetre);
     }
 
-    const contenu = JSON.stringify(fiches.map((f) => [f.perso, rangees.has(f.fenetre)]));
+    const contenu = JSON.stringify([langue, ...fiches.map((f) => [f.perso, rangees.has(f.fenetre)])]);
     if (contenu === contenuBarre && (fiches.length === 0 || barreFiches?.isConnected)) return;
     contenuBarre = contenu;
     barreFiches?.remove();
@@ -749,18 +771,18 @@
     );
     barreFiches.id = "pjpoche-fiches";
     barreFiches.setAttribute("role", "toolbar");
-    barreFiches.setAttribute("aria-label", "Fiches des personnages (PJPoche)");
+    barreFiches.setAttribute("aria-label", TEXTES[langue].barre);
     for (const { fenetre, perso } of fiches) {
       const affichee = !rangees.has(fenetre);
       const b = boutonBarre(perso, affichee, () => (rangees.has(fenetre) ? montrerSeule(fenetre) : rangerFiche(fenetre)));
-      b.title = affichee ? `Ranger la fiche de ${perso}` : `Afficher la fiche de ${perso}`;
+      b.title = affichee ? TEXTES[langue].ranger(perso) : TEXTES[langue].afficher(perso);
       b.setAttribute("aria-pressed", String(affichee));
       barreFiches.append(b);
     }
     if (fiches.length > 1 && fiches.some((f) => !rangees.has(f.fenetre))) {
-      const tout = boutonBarre("Tout ranger", false, () => fenetresDeFiche().forEach((f) => rangerFiche(f.fenetre)));
+      const tout = boutonBarre(TEXTES[langue].toutRanger, false, () => fenetresDeFiche().forEach((f) => rangerFiche(f.fenetre)));
       tout.style.color = "#ffd27a";
-      tout.title = "Libérer l'écran. Les fiches restent ouvertes pour les téléphones.";
+      tout.title = TEXTES[langue].aideToutRanger;
       barreFiches.append(tout);
     }
     document.body.append(barreFiches);
@@ -781,7 +803,7 @@
   // ------------------------------------------------------------
 
   // Exposé pour la page de test locale (outils/maquette-roll20.html).
-  window.__pjpoche = { envoyerDansChat, lancerEtAnnoncer, diagnostiquer, trouverChat, listerBoutons, lireResume, modifierPv, chacunSonTour };
+  window.__pjpoche = { envoyerDansChat, lancerEtAnnoncer, diagnostiquer, trouverChat, listerBoutons, lireResume, modifierPv, chacunSonTour, changerLangue };
 
   const chromeDispo = typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage;
   if (!chromeDispo) return;
@@ -854,7 +876,7 @@
   if (EST_CADRE_PRINCIPAL) {
     const signeDeVie = () => {
       try {
-        chrome.runtime.sendMessage({ type: "signe-de-vie" }).catch(() => {});
+        chrome.runtime.sendMessage({ type: "signe-de-vie" }).then((r) => changerLangue(r?.langue)).catch(() => {});
       } catch {
         // extension rechargée : ce script est orphelin, on arrête
         clearInterval(minuterie);

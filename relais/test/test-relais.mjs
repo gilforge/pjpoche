@@ -114,6 +114,11 @@ try {
 
   const pont = await client("/pont");
 
+  await cas("l'extension reçoit la langue à afficher", async () => {
+    const ping = await pont.prochain((m) => m.type === "ping");
+    assert.ok(["fr", "en"].includes(ping.langue), `langue reçue : ${ping.langue}`);
+  });
+
   await cas("le téléphone voit l'extension arriver", async () => {
     const etat = await tel.prochain((m) => m.type === "etat");
     assert.equal(etat.pont, true);

@@ -11,6 +11,8 @@ pub struct Reglages {
     fichier: PathBuf,
     pub cle: String,
     pub navigateur: Option<String>,
+    /// « fr » ou « en » : la fenêtre, et la barre des fiches dans Roll20.
+    pub langue: String,
     /// L'extension s'est déjà connectée une fois : inutile de remontrer l'installation.
     pub deja_relie: bool,
 }
@@ -35,6 +37,12 @@ pub fn nouvelle_cle() -> String {
     hasard.iter().map(|o| LETTRES[(o % 32) as usize] as char).collect()
 }
 
+fn langue_de_windows() -> &'static str {
+    const FRANCAIS: u16 = 0x0C; // langue principale : les 10 bits de poids faible
+    let langue = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
+    if langue & 0x3FF == FRANCAIS { "fr" } else { "en" }
+}
+
 impl Reglages {
     pub fn lire() -> Self {
         let fichier = dossier_donnees().join("reglages.json");
@@ -46,6 +54,7 @@ impl Reglages {
                 .filter(|c| !c.is_empty())
                 .unwrap_or_else(nouvelle_cle),
             navigateur: lus["navigateur"].as_str().map(String::from),
+            langue: lus["langue"].as_str().filter(|l| ["fr", "en"].contains(l)).unwrap_or_else(|| langue_de_windows()).into(),
             deja_relie: lus["dejaRelie"] == true,
         };
         r.enregistrer();
@@ -53,7 +62,7 @@ impl Reglages {
     }
 
     pub fn enregistrer(&self) {
-        let texte = json!({ "cle": self.cle, "navigateur": self.navigateur, "dejaRelie": self.deja_relie }).to_string();
+        let texte = json!({ "cle": self.cle, "navigateur": self.navigateur, "langue": self.langue, "dejaRelie": self.deja_relie }).to_string();
         if let Some(dossier) = self.fichier.parent() {
             let _ = std::fs::create_dir_all(dossier);
         }

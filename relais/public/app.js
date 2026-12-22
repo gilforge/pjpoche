@@ -8,9 +8,12 @@ const STOCKAGE = {
   onglet: "r20c.onglet",
   resume: "r20c.resume",
   theme: "r20c.theme",
+  langue: "r20c.langue",
 };
 
 const $ = (id) => document.getElementById(id);
+
+const localeHeure = () => (langue === "en" ? "en-GB" : "fr-FR"); // sur 24 heures dans les deux cas
 
 // ------------------------------------------------------------
 // Clé d'accès : lue dans l'URL (QR code), puis mémorisée
@@ -35,7 +38,7 @@ const enAttente = new Map(); // id → { bouton, ligne }
 
 function connecter() {
   if (!CLE) {
-    journaliser("Clé manquante : ouvrez la page avec le lien ou le QR code affiché par le relais.", "ko");
+    journaliser(t("Clé manquante : ouvrez la page avec le lien ou le QR code affiché par le relais."), "ko");
     return;
   }
   const protocole = location.protocol === "https:" ? "wss" : "ws";
@@ -69,7 +72,7 @@ function connecter() {
     voyant("voyant-pont", false);
     extensionConnectee = false;
     for (const [id, attente] of enAttente) {
-      if (!attente.silencieux) terminer(attente, false, "connexion au relais perdue");
+      if (!attente.silencieux) terminer(attente, false, t("connexion au relais perdue"));
       enAttente.delete(id);
     }
     setTimeout(connecter, delaiReconnexion);
@@ -85,7 +88,7 @@ function verifierVersion(version) {
   if (version === VERSION_ATTENDUE || versionSignalee) return;
   versionSignalee = true;
   journaliser(
-    "Le relais du PC est une ancienne version : fermez-le, relancez PJPoche, puis rechargez cette page.",
+    t("Le relais du PC est une ancienne version : fermez-le, relancez PJPoche, puis rechargez cette page."),
     "ko"
   );
 }
@@ -95,9 +98,9 @@ function voyant(id, actif) {
   const relais = $("voyant-relais").classList.contains("actif");
   const extension = $("voyant-pont").classList.contains("actif");
   let texte = "";
-  if (!relais) texte = "Relais déconnecté";
-  else if (!extension) texte = "Extension déconnectée";
-  else if (ficheFermee) texte = `Fiche de ${monPerso} fermée sur le PC : valeurs figées`;
+  if (!relais) texte = t("Relais déconnecté");
+  else if (!extension) texte = t("Extension déconnectée");
+  else if (ficheFermee) texte = t("Fiche de {perso} fermée sur le PC : valeurs figées", { perso: monPerso });
   $("alerte-liaison").hidden = !texte;
   $("alerte-liaison").textContent = texte;
 }
@@ -124,7 +127,7 @@ function afficherErreur(texte) {
 function envoyerAction(action, libelle, bouton = null, ensuite = null, niveau = null) {
   const ligne = journaliser(`${libelle}…`, "attente");
   if (!ws || ws.readyState !== WebSocket.OPEN) {
-    terminer({ bouton, ligne, libelle }, false, "relais non connecté");
+    terminer({ bouton, ligne, libelle }, false, t("relais non connecté"));
     return;
   }
   const id = Math.random().toString(36).slice(2, 10);
@@ -165,20 +168,20 @@ function recevoirAck(msg) {
     sortie.textContent = JSON.stringify(msg.diagnostic, null, 2);
   }
   if (msg.ok && msg.pv) {
-    terminer(attente, true, `${msg.pv.avant} → ${msg.pv.apres} PV sur la fiche`);
+    terminer(attente, true, t("{avant} → {apres} PV sur la fiche", msg.pv));
     return;
   }
   if (msg.ok && attente.niveau && msg.niveau !== attente.niveau) {
     // Lancé à un niveau supérieur, mais Roll20 n'a rien demandé (ou l'extension est ancienne).
-    terminer(attente, false, `parti dans le chat, mais Roll20 n'a pas demandé le niveau : rien n'est ajouté pour le niveau ${attente.niveau}`);
+    terminer(attente, false, t("parti dans le chat, mais Roll20 n'a pas demandé le niveau : rien n'est ajouté pour le niveau {n}", { n: attente.niveau }));
     return;
   }
   if (msg.ok) {
     // « Parti dans le chat » ne veut pas dire « réussi » : Roll20 avale sans rien dire
     // une commande ! inconnue, et affiche ses erreurs dans le chat, pas ici.
-    terminer(attente, true, msg.diagnostic ? "diagnostic reçu" : "parti dans le chat — vérifiez le résultat dans Roll20");
+    terminer(attente, true, msg.diagnostic ? t("diagnostic reçu") : t("parti dans le chat — vérifiez le résultat dans Roll20"));
   } else {
-    terminer(attente, false, msg.erreur || "échec");
+    terminer(attente, false, traduire(msg.erreur) || t("échec"));
   }
 }
 
@@ -203,7 +206,7 @@ function journaliser(texte, classe) {
   li.className = classe;
   if (classe === "ko") afficherErreur(texte);
   const heure = document.createElement("time");
-  heure.textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  heure.textContent = new Date().toLocaleTimeString(localeHeure(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   li.append(heure, document.createTextNode(texte));
   const journal = $("journal");
   journal.prepend(li);
@@ -214,7 +217,7 @@ function journaliser(texte, classe) {
 /** Remplace $perso par le nom ; renvoie null (et prévient) si aucun personnage n'est choisi. */
 function avecPerso(commande) {
   if (commande.includes("$perso") && !monPerso) {
-    journaliser("Choisissez d'abord votre personnage.", "ko");
+    journaliser(t("Choisissez d'abord votre personnage."), "ko");
     return null;
   }
   return commande.replaceAll("$perso", monPerso);
@@ -225,7 +228,7 @@ function avecPerso(commande) {
 // ------------------------------------------------------------
 
 /** Minuscules sans accents, pour un filtre tolérant. */
-const simplifier = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const simplifier = (texte) => texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 // ------------------------------------------------------------
 // Choix du personnage
@@ -234,7 +237,7 @@ const simplifier = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toL
 // Plusieurs fiches peuvent être ouvertes sur le même PC, une par joueur. Chaque téléphone
 // demande la sienne par son nom, et l'extension ne renvoie que celle-là.
 
-/** Choix en cours : { persos, motif }, ou null si la fiche est affichée. */
+/** Choix en cours : { persos, absente }, ou null si la fiche est affichée. */
 let choix = null;
 
 function afficherIndices(objet) {
@@ -246,21 +249,21 @@ function afficherIndices(objet) {
 function lireFiche(perso, { silencieux = false, bouton = null } = {}) {
   const persoAuDepart = monPerso;
   const recevoir = (msg) => {
-    if (!msg.ok) return { ok: false, texte: msg.erreur || "échec" };
-    if (!Array.isArray(msg.persos)) return { ok: false, texte: "rechargez l'extension dans chrome://extensions, puis Roll20 (F5)" };
+    if (!msg.ok) return { ok: false, texte: traduire(msg.erreur) || t("échec") };
+    if (!Array.isArray(msg.persos)) return { ok: false, texte: t("rechargez l'extension dans chrome://extensions, puis Roll20 (F5)") };
     // Le joueur a changé de personnage pendant la lecture : cette réponse ne vaut plus.
-    if (silencieux && persoAuDepart !== monPerso) return { ok: true, texte: "ignoré" };
+    if (silencieux && persoAuDepart !== monPerso) return { ok: true, texte: t("ignoré") };
 
     if (perso && msg.persos.includes(perso)) {
       adopterFiche(perso, msg, silencieux);
-      return { ok: true, texte: `${msg.boutons.length} boutons lus` };
+      return { ok: true, texte: t("{n} boutons lus", { n: msg.boutons.length }) };
     }
 
     if (silencieux && perso && lireFicheMemorisee()) {
       signalerFicheFermee(true); // on garde la dernière lecture
-      return { ok: false, texte: "fiche fermée" };
+      return { ok: false, texte: t("fiche fermée") };
     }
-    const nouveau = { persos: msg.persos, motif: perso ? `La fiche de ${perso} n'est pas ouverte sur le PC.` : "" };
+    const nouveau = { persos: msg.persos, absente: perso || "" };
     if (JSON.stringify(nouveau) !== JSON.stringify(choix)) {
       choix = nouveau;
       afficherFiche();
@@ -272,13 +275,13 @@ function lireFiche(perso, { silencieux = false, bouton = null } = {}) {
     }
     const n = msg.persos.length;
     return n > 0
-      ? { ok: !perso, texte: perso ? "cette fiche n'est pas ouverte" : `${n} fiche${n > 1 ? "s" : ""} ouverte${n > 1 ? "s" : ""}` }
-      : { ok: false, texte: "aucune fiche ouverte sur le PC" };
+      ? { ok: !perso, texte: perso ? t("cette fiche n'est pas ouverte") : n > 1 ? t("{n} fiches ouvertes", { n }) : t("1 fiche ouverte") }
+      : { ok: false, texte: t("aucune fiche ouverte sur le PC") };
   };
 
   const action = { genre: "boutons", perso: perso || null };
   if (silencieux) envoyerSilencieux(action, recevoir);
-  else envoyerAction(action, perso ? `Fiche de ${perso}` : "Fiches ouvertes", bouton, recevoir);
+  else envoyerAction(action, perso ? t("Fiche de {perso}", { perso }) : t("Fiches ouvertes"), bouton, recevoir);
 }
 
 function adopterFiche(perso, msg, silencieux) {
@@ -296,7 +299,7 @@ function adopterFiche(perso, msg, silencieux) {
   if (msg.resume) {
     enregistrerResume(msg.resume);
   } else {
-    journaliser("Boutons lus, mais pas les PV ni les caractéristiques : voir le détail dans Réglages.", "ko");
+    journaliser(t("Boutons lus, mais pas les PV ni les caractéristiques : voir le détail dans Réglages."), "ko");
     afficherIndices({ resumeIntrouvable: msg.indicesResume ?? null });
   }
   const etaitEnChoix = Boolean(choix);
@@ -316,17 +319,17 @@ function rendreChoixPerso() {
   const bloc = document.createElement("div");
   bloc.className = "choix-perso";
   const titre = document.createElement("h2");
-  titre.textContent = "Quel est votre personnage ?";
+  titre.textContent = t("Quel est votre personnage ?");
   bloc.append(titre);
   const persos = choix?.persos || [];
 
   const aide = document.createElement("p");
   aide.className = "aide";
   aide.textContent = [
-    choix?.motif,
+    choix?.absente && t("La fiche de {perso} n'est pas ouverte sur le PC.", { perso: choix.absente }),
     persos.length > 0
-      ? "Fiches ouvertes sur le PC :"
-      : "Ouvrez votre fiche dans Roll20 sur le PC (dans la page, pas dans une fenêtre à part) : elle apparaîtra ici.",
+      ? t("Fiches ouvertes sur le PC :")
+      : t("Ouvrez votre fiche dans Roll20 sur le PC (dans la page, pas dans une fenêtre à part) : elle apparaîtra ici."),
   ].filter(Boolean).join(" ");
   bloc.append(aide);
 
@@ -342,13 +345,13 @@ function rendreChoixPerso() {
   bas.className = "ligne";
   const actualiser = document.createElement("button");
   actualiser.className = "discret";
-  actualiser.textContent = "Actualiser";
+  actualiser.textContent = t("Actualiser");
   actualiser.addEventListener("click", () => lireFiche(null, { bouton: actualiser }));
   bas.append(actualiser);
   if (lireFicheMemorisee()) {
     const annuler = document.createElement("button");
     annuler.className = "discret";
-    annuler.textContent = `Garder ${monPerso}`;
+    annuler.textContent = t("Garder {perso}", { perso: monPerso });
     annuler.addEventListener("click", () => {
       choix = null;
       afficherFiche();
@@ -393,6 +396,12 @@ function roleDe(nom) {
   else if (/^(attack|atk)$/.test(n)) role = "Attaque";
   else if (/^(spell|cast)$/.test(n)) role = "Lancer";
   return role && numero ? `${role} ${numero}` : role;
+}
+
+/** « Dégâts 2 » → « Damage 2 ». Un libellé qui vient de la fiche n'est pas traduit. */
+function afficherRole(libelle) {
+  const [, role, numero] = libelle.match(/^(Critique|Dégâts|Attaque|Lancer|Soins)( \d+)?$/) || [];
+  return role ? t(role) + (numero || "") : libelle;
 }
 
 /** Ordre des sous-sections : sorts mineurs, puis niveaux 1 à 9 ; le reste par ordre alphabétique. */
@@ -512,8 +521,8 @@ function choixNiveau(sort) {
     return b;
   };
   const texte = document.createElement("span");
-  texte.textContent = `Niv. ${actuel}`;
-  bloc.append(pas("−", "Niveau inférieur", actuel - 1), texte, pas("+", "Niveau supérieur", actuel + 1));
+  texte.textContent = t("Niv. {n}", { n: actuel });
+  bloc.append(pas("−", t("Niveau inférieur"), actuel - 1), texte, pas("+", t("Niveau supérieur"), actuel + 1));
   return bloc;
 }
 
@@ -543,7 +552,7 @@ function rendreElement(el) {
   if (!el.ligne) {
     // La fiche écrit « Force » pour la sauvegarde comme pour la caractéristique.
     const precise = el.onglet === "Sauvegardes" && !/sauv|save/i.test(el.titre);
-    return boutonDeJet(el.principal, el.titre, "", precise ? `Sauvegarde : ${el.titre}` : el.titre);
+    return boutonDeJet(el.principal, el.titre, "", precise ? t("Sauvegarde : {nom}", { nom: el.titre }) : el.titre);
   }
   const carte = document.createElement("div");
   carte.className = "carte";
@@ -554,7 +563,8 @@ function rendreElement(el) {
     const puces = document.createElement("div");
     puces.className = "puces";
     for (const { action, libelle } of el.annexes) {
-      puces.append(boutonDeJet(action, libelle, "puce", `${el.titre} : ${libelle}`, el.sort));
+      const jet = afficherRole(libelle);
+      puces.append(boutonDeJet(action, jet, "puce", t("{nom} : {jet}", { nom: el.titre, jet }), el.sort));
     }
     carte.append(puces);
   }
@@ -571,9 +581,9 @@ function afficherFiche() {
   const donnees = lireFicheMemorisee();
   const boutons = donnees?.boutons || [];
   $("titre").textContent = monPerso || "PJPoche";
-  $("mon-perso").textContent = monPerso || "pas encore choisi";
+  $("mon-perso").textContent = monPerso || t("pas encore choisi");
   $("lire-fiche").hidden = !monPerso;
-  $("fiche-source").textContent = donnees ? `Fiche lue à ${heureCourte(donnees.lue)}.` : "";
+  $("fiche-source").textContent = donnees ? t("Fiche lue à {heure}.", { heure: heureCourte(donnees.lue) }) : "";
 
   const enChoix = Boolean(choix) || !donnees;
   $("recherche").hidden = enChoix;
@@ -589,7 +599,7 @@ function afficherFiche() {
   let elements = construireElements(boutons, tout);
   if (filtre) {
     elements = elements.filter((el) =>
-      simplifier(`${el.titre} ${el.section} ${el.onglet} ${el.annexes.map((a) => a.libelle).join(" ")}`).includes(filtre)
+      simplifier(`${el.titre} ${traduire(el.section)} ${t(el.onglet)} ${el.annexes.map((a) => afficherRole(a.libelle)).join(" ")}`).includes(filtre)
     );
   }
 
@@ -598,7 +608,7 @@ function afficherFiche() {
   if (onglets.length === 0) {
     const p = document.createElement("p");
     p.className = "aide";
-    p.textContent = "Aucun bouton ne correspond.";
+    p.textContent = t("Aucun bouton ne correspond.");
     conteneur.append(p);
     return;
   }
@@ -611,9 +621,9 @@ function afficherFiche() {
       b.className = `onglet${o === ongletActif ? " actif" : ""}`;
       if (o === "Dés") {
         b.innerHTML = ICONE_D20;
-        b.setAttribute("aria-label", "Lanceur de dés");
+        b.setAttribute("aria-label", t("Lanceur de dés"));
       } else {
-        b.textContent = o;
+        b.textContent = t(o);
       }
       b.addEventListener("click", () => {
         ongletActif = o;
@@ -649,7 +659,7 @@ function afficherFiche() {
     for (const titre of ordre) {
       if (avecTitres) {
         const h3 = document.createElement("h3");
-        h3.textContent = filtre ? `${onglet} · ${titre === "Fiche" ? "" : titre}`.replace(/ · $/, "") : titre;
+        h3.textContent = filtre ? `${t(onglet)} · ${titre === "Fiche" ? "" : traduire(titre)}`.replace(/ · $/, "") : traduire(titre);
         conteneur.append(h3);
       }
       const grille = document.createElement("div");
@@ -678,7 +688,7 @@ const CARACS_COURTES = [
   ["intelligence", "INT", "Intelligence"], ["wisdom", "SAG", "Sagesse"], ["charisma", "CHA", "Charisme"],
 ];
 
-const heureCourte = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const heureCourte = (instant) => new Date(instant).toLocaleTimeString(localeHeure(), { hour: "2-digit", minute: "2-digit" });
 
 function lireResumeMemorise() {
   try {
@@ -705,7 +715,7 @@ function enregistrerResume(resume) {
 
 function afficherHeureResume() {
   const resume = lireResumeMemorise();
-  $("resume-heure").textContent = resume ? `Valeurs à jour à ${heureCourte(resume.lu)}.` : "";
+  $("resume-heure").textContent = resume ? t("Valeurs à jour à {heure}.", { heure: heureCourte(resume.lu) }) : "";
 }
 
 /** Relit PV, CA… sans rien écrire au journal ; ne fait rien si la page est cachée ou l'extension absente. */
@@ -779,7 +789,7 @@ function rendrePrincipal(boutons) {
   if (!resume) {
     const p = document.createElement("p");
     p.className = "aide";
-    p.textContent = "Résumé indisponible : relisez la fiche depuis les Réglages (fiche ouverte sur le PC).";
+    p.textContent = t("Résumé indisponible : relisez la fiche depuis les Réglages (fiche ouverte sur le PC).");
     bloc.append(p); // les jets restent utilisables, sans les valeurs
   }
   const v = resume?.valeurs || {};
@@ -789,23 +799,23 @@ function rendrePrincipal(boutons) {
   const pvMax = Number(v.hp_max);
   let etatPv = "";
   if (!Number.isNaN(pv) && pvMax > 0) etatPv = pv / pvMax <= 0.25 ? "critique" : pv / pvMax <= 0.5 ? "blesse" : "";
-  const temp = Number(v.hp_temp) > 0 ? `+${v.hp_temp} temp.` : "";
+  const temp = Number(v.hp_temp) > 0 ? t("+{n} temp.", { n: v.hp_temp }) : "";
 
   const stats = document.createElement("div");
   stats.className = "stats";
   const controles = document.createElement("div");
   stats.append(
-    tuile("PV", `${aff(v.hp)} / ${aff(v.hp_max)}`, temp, null, `pv ${etatPv}`),
+    tuile(t("PV"), `${aff(v.hp)} / ${aff(v.hp_max)}`, temp, null, `pv ${etatPv}`),
     controles,
-    tuile("CA", aff(v.ac), "", null, "ca"),
-    tuile("Initiative", signe(v.initiative_bonus), "", trouverJet(boutons, "initiative")),
-    tuile("Vitesse", aff(v.speed))
+    tuile(t("CA"), aff(v.ac), "", null, "ca"),
+    tuile(t("Initiative"), signe(v.initiative_bonus), "", trouverJet(boutons, "initiative")),
+    tuile(t("Vitesse"), aff(v.speed))
   );
 
   const caracs = document.createElement("div");
   caracs.className = "caracs";
   for (const [carac, court, entier] of CARACS_COURTES) {
-    caracs.append(tuile(court, modificateur(v, carac), v[carac] || "", trouverJet(boutons, carac), "", entier));
+    caracs.append(tuile(t(court), modificateur(v, carac), v[carac] || "", trouverJet(boutons, carac), "", t(entier)));
   }
 
   // Dégâts, soins, ou nouvelle valeur : écrits dans la fiche ouverte sur le PC
@@ -814,12 +824,12 @@ function rendrePrincipal(boutons) {
   champ.type = "number";
   champ.inputMode = "numeric";
   champ.min = "0";
-  champ.placeholder = "PV";
+  champ.placeholder = t("PV");
   champ.id = "pv-valeur";
   controles.append(champ);
   for (const [genre, libelle, classe] of [["degats", "Dégâts", "danger"], ["soins", "Soins", "soin"], ["fixer", "Fixer à", ""]]) {
     const b = document.createElement("button");
-    b.textContent = libelle;
+    b.textContent = t(libelle);
     if (classe) b.className = classe;
     b.addEventListener("click", () => modifierPv(genre, champ, b));
     controles.append(b);
@@ -829,18 +839,18 @@ function rendrePrincipal(boutons) {
   survie.className = "survie";
   for (const [nom, libelle] of [["hit_dice", "Dés de vie"], ["death_save", "Sauvegarde contre la mort"]]) {
     const jet = trouverJet(boutons, nom);
-    if (jet) survie.append(boutonDeJet(jet, libelle, ""));
+    if (jet) survie.append(boutonDeJet(jet, t(libelle), ""));
   }
 
   const note = document.createElement("p");
   note.className = "aide";
-  note.textContent = "Touchez l'initiative ou une caractéristique pour lancer le jet. Pour modifier les PV, la fiche doit être ouverte sur le PC.";
+  note.textContent = t("Touchez l'initiative ou une caractéristique pour lancer le jet. Pour modifier les PV, la fiche doit être ouverte sur le PC.");
 
   bloc.append(stats, caracs, survie, note);
   if (resume?.manquants) {
     const alerte = document.createElement("p");
     alerte.className = "aide";
-    alerte.textContent = `Valeurs introuvables sur la fiche : ${resume.manquants.join(", ")} (détails dans Réglages).`;
+    alerte.textContent = t("Valeurs introuvables sur la fiche : {liste} (détails dans Réglages).", { liste: resume.manquants.join(", ") });
     bloc.append(alerte);
   }
   return bloc;
@@ -849,12 +859,16 @@ function rendrePrincipal(boutons) {
 function modifierPv(operation, champ, bouton) {
   const perso = monPerso;
   if (champ.value === "" || !Number.isFinite(Number(champ.value))) {
-    journaliser("Indiquez un nombre de PV.", "ko");
+    journaliser(t("Indiquez un nombre de PV."), "ko");
     champ.focus();
     return;
   }
   const valeur = Math.abs(Math.trunc(Number(champ.value)));
-  const libelle = { degats: `Dégâts ${valeur}`, soins: `Soins ${valeur}`, fixer: `PV mis à ${valeur}` }[operation];
+  const libelle = {
+    degats: t("Dégâts {n}", { n: valeur }),
+    soins: t("Soins {n}", { n: valeur }),
+    fixer: t("PV mis à {n}", { n: valeur }),
+  }[operation];
   envoyerAction({ genre: "pv", operation, perso, valeur }, libelle, bouton, (msg) => {
     if (!msg.ok) return;
     champ.value = "";
@@ -888,7 +902,7 @@ function derniereEtape() {
   }
   if (lancer.nombre) {
     return {
-      libelle: `${lancer.nombre} dé${lancer.nombre > 1 ? "s" : ""}`,
+      libelle: lancer.nombre > 1 ? t("{n} dés", { n: lancer.nombre }) : t("1 dé"),
       retirer: () => Object.assign(lancer, { nombre: null, signe: 1 }),
     };
   }
@@ -939,7 +953,7 @@ function rendreDes() {
   const suite = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
   bloc.append(
-    titre("Dé"),
+    titre(t("Dé")),
     grilleDeChoix("faces", DES, lancer.faces, (f) => `d${f}`, (f) => {
       const annule = f === lancer.faces;
       Object.assign(lancer, { faces: annule ? null : f });
@@ -948,7 +962,7 @@ function rendreDes() {
   );
   if (lancer.faces) {
     bloc.append(
-      titre("Nombre de dés"),
+      titre(t("Nombre de dés")),
       grilleDeChoix("nombres", suite(NOMBRE_MAX), lancer.nombre, String, (n) => {
         lancer.nombre = n === lancer.nombre ? null : n;
         if (!lancer.nombre) lancer.modificateur = 0;
@@ -957,7 +971,7 @@ function rendreDes() {
   }
   if (lancer.faces && lancer.nombre) {
     bloc.append(
-      titre("Modificateur"),
+      titre(t("Modificateur")),
       grilleDeChoix("signes", [1, -1], lancer.signe, (v) => (v > 0 ? "+" : "−"), (v) => (lancer.signe = v)),
       grilleDeChoix("modificateurs", suite(MODIFICATEUR_MAX), lancer.modificateur, String, (n) => {
         lancer.modificateur = n === lancer.modificateur ? 0 : n;
@@ -975,7 +989,7 @@ function rendreDes() {
   if (etape) {
     const retour = document.createElement("button");
     retour.className = "retour";
-    retour.textContent = `↶ Retirer ${etape.libelle}`;
+    retour.textContent = t("↶ Retirer {etape}", { etape: etape.libelle });
     retour.addEventListener("click", () => {
       etape.retirer();
       afficherFiche();
@@ -986,7 +1000,7 @@ function rendreDes() {
   const bouton = document.createElement("button");
   bouton.className = "lancer";
   bouton.disabled = !lancer.faces;
-  bouton.textContent = lancer.faces ? `Lancer ${formuleDe(lancer).replace("-", "−")}` : "Lancer";
+  bouton.textContent = t("Lancer {formule}", { formule: lancer.faces ? formuleDe(lancer).replace("-", "−") : "" }).trim();
   bouton.addEventListener("click", () => {
     const formule = formuleDe(lancer);
     lancerJet(`/r ${formule}`, formule, formule.replace("-", "−"), bouton);
@@ -1008,7 +1022,7 @@ $("form-libre").addEventListener("submit", (e) => {
   $("libre").value = "";
 });
 
-$("diagnostic").addEventListener("click", () => envoyerAction({ genre: "diagnostic" }, "Diagnostic"));
+$("diagnostic").addEventListener("click", () => envoyerAction({ genre: "diagnostic" }, t("Diagnostic")));
 
 // Aspect : « papier » (par défaut) ou « sombre ». Appliqué dès le <head> pour éviter un flash.
 function appliquerTheme(theme) {
@@ -1023,6 +1037,18 @@ for (const b of document.querySelectorAll("[data-choix-theme]")) {
   b.addEventListener("click", () => appliquerTheme(b.dataset.choixTheme));
 }
 appliquerTheme(document.documentElement.dataset.theme);
+
+// Langue : celle du téléphone, sauf si le joueur en choisit une autre.
+for (const b of document.querySelectorAll("[data-langue]")) {
+  b.addEventListener("click", () => {
+    localStorage.setItem(STOCKAGE.langue, b.dataset.langue);
+    changerLangue(b.dataset.langue);
+    voyant("voyant-relais", $("voyant-relais").classList.contains("actif"));
+    afficherHeureResume();
+    afficherFiche();
+  });
+}
+changerLangue(localStorage.getItem(STOCKAGE.langue) || (/^fr/i.test(navigator.language) ? "fr" : "en"));
 
 voyant("voyant-relais", false);
 afficherHeureResume();

@@ -54,14 +54,15 @@ struct Liaisons {
 
 pub struct Relais {
     cle: Mutex<String>,
+    langue: Mutex<String>,
     delai_ack: Duration,
     liaisons: Mutex<Liaisons>,
     prevenir: Prevenir,
 }
 
 impl Relais {
-    pub fn new(cle: String, delai_ack: Duration, prevenir: Prevenir) -> Arc<Self> {
-        Arc::new(Self { cle: Mutex::new(cle), delai_ack, liaisons: Mutex::default(), prevenir })
+    pub fn new(cle: String, langue: String, delai_ack: Duration, prevenir: Prevenir) -> Arc<Self> {
+        Arc::new(Self { cle: Mutex::new(cle), langue: Mutex::new(langue), delai_ack, liaisons: Mutex::default(), prevenir })
     }
 
     /// Change la clé et déconnecte les téléphones entrés avec l'ancienne.
@@ -70,6 +71,20 @@ impl Relais {
         for sortie in self.liaisons().telephones.values() {
             let _ = sortie.send(Message::Close(None));
         }
+    }
+
+    /// La barre des fiches, dans Roll20, suit la langue de la fenêtre.
+    pub fn changer_langue(&self, langue: String) {
+        *self.langue.lock().unwrap() = langue;
+        let ping = self.ping();
+        if let Some((_, sortie)) = &self.liaisons().pont {
+            let _ = sortie.send(ping);
+        }
+    }
+
+    /// Garde l'extension éveillée, et lui donne la langue choisie.
+    fn ping(&self) -> Message {
+        Message::Text(json!({ "type": "ping", "langue": *self.langue.lock().unwrap() }).to_string().into())
     }
 
     pub async fn servir(self: Arc<Self>, port: u16) {
@@ -266,8 +281,7 @@ async fn tenir_pont(r: Arc<Relais>, ws: WebSocket) {
                 let fin = matches!(m, Message::Close(_));
                 if vers.send(m).await.is_err() || fin { break }
             }
-            // Ce message garde aussi l'extension éveillée.
-            _ = ping.tick() => if vers.send(Message::Text(r#"{"type":"ping"}"#.into())).await.is_err() { break },
+            _ = ping.tick() => if vers.send(r.ping()).await.is_err() { break },
             recu = depuis.next() => match recu {
                 Some(Ok(Message::Text(t))) => {
                     let Ok(msg) = serde_json::from_str::<Value>(&t) else { continue };

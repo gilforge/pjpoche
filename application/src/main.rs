@@ -43,7 +43,7 @@ fn main() {
 
     // Pour les tests : le relais seul.
     if std::env::args().any(|a| a == "--sans-fenetre") {
-        let relais = Relais::new(reglages.cle, delai, Arc::new(|n| match n {
+        let relais = Relais::new(reglages.cle, reglages.langue, delai, Arc::new(|n| match n {
             Nouvelle::Pret => println!("relais démarré"),
             Nouvelle::PortPris => println!("port déjà pris"),
             Nouvelle::Liaisons { .. } => {}
@@ -92,6 +92,7 @@ impl Etat {
     fn json(&self) -> Value {
         let adresse = adresse_locale().map(|ip| format!("http://{ip}:{}/?cle={}", self.port, self.reglages.cle));
         json!({
+            "langue": self.reglages.langue,
             "portPris": self.port_pris,
             "pont": self.pont,
             "telephones": self.telephones,
@@ -111,7 +112,7 @@ fn ouvrir_fenetre(reglages: Reglages, port: u16, delai: Duration) {
     let boucle = EventLoopBuilder::<Evenement>::with_user_event().build();
 
     let messager = boucle.create_proxy();
-    let relais = Relais::new(reglages.cle.clone(), delai, Arc::new(move |n| {
+    let relais = Relais::new(reglages.cle.clone(), reglages.langue.clone(), delai, Arc::new(move |n| {
         let _ = messager.send_event(Evenement::Relais(n));
     }));
     let moteur = moteur();
@@ -138,6 +139,7 @@ fn ouvrir_fenetre(reglages: Reglages, port: u16, delai: Duration) {
 
     let page = include_str!("../ressources/fenetre.html")
         .replace("/*CROQUIS*/", include_str!("../../relais/public/croquis.css"))
+        .replace("/*LANGUE*/", include_str!("../../relais/public/langue.js"))
         .replace("/*STYLE*/", include_str!("../../relais/public/style.css"));
     let messager = boucle.create_proxy();
     let mut contexte = WebContext::new(Some(reglages::dossier_donnees().join("fenetre")));
@@ -211,6 +213,11 @@ fn traiter(etat: &mut Etat, relais: &Relais, texte: &str) {
             etat.reglages.navigateur = demande["nom"].as_str().map(String::from);
             etat.reglages.enregistrer();
         }
+        Some("langue") => {
+            etat.reglages.langue = if demande["langue"] == "en" { "en" } else { "fr" }.into();
+            etat.reglages.enregistrer();
+            relais.changer_langue(etat.reglages.langue.clone());
+        }
         Some("ouvrir-roll20") => {
             if let Some(Err(e)) = etat.navigateur().map(|n| n.ouvrir(PARTIES)) {
                 etat.erreur = Some(format!("Le navigateur ne s'ouvre pas : {e}"));
@@ -234,7 +241,8 @@ fn traiter(etat: &mut Etat, relais: &Relais, texte: &str) {
 fn prevenir_sans_webview() {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MessageBoxW};
     let large = |t: &str| t.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let texte = large("Il manque un composant de Windows : « Microsoft Edge WebView2 Runtime ».\n\nInstallez-le depuis le site de Microsoft, puis relancez PJPoche.");
+    let texte = large("Il manque un composant de Windows : « Microsoft Edge WebView2 Runtime ».\n\nInstallez-le depuis le site de Microsoft, puis relancez PJPoche.\n\n\
+        A Windows component is missing: \"Microsoft Edge WebView2 Runtime\".\n\nInstall it from the Microsoft website, then start PJPoche again.");
     let titre = large("PJPoche");
     unsafe { MessageBoxW(std::ptr::null_mut(), texte.as_ptr(), titre.as_ptr(), MB_ICONWARNING) };
 }
