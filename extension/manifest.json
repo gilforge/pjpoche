@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PJPoche — pont",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Relie Roll20 au relais local : les actions envoyées depuis le téléphone sont tapées dans le chat de la partie.",
   "background": {
     "service_worker": "service-worker.js"

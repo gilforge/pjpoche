@@ -45,7 +45,9 @@ La clé du QR code et les réglages sont dans `%LOCALAPPDATA%\PJPoche`.
 ## Plusieurs joueurs sur le même PC
 
 Chaque joueur scanne le même QR code, puis choisit son personnage sur son téléphone.
-- **Toutes les fiches doivent être ouvertes** dans Roll20 sur le PC. Elles peuvent se recouvrir.
+- **Toutes les fiches doivent être ouvertes** dans Roll20 sur le PC, mais pas forcément visibles : une barre en bas de la page
+  porte le nom de chaque fiche ouverte. « Tout ranger » les décale hors de l'écran sans les fermer ; un clic sur un nom
+  affiche cette fiche seule, un second clic la range.
 - Un téléphone ne reçoit que la fiche de son personnage, et n'écrit que dans celle-ci.
   Si elle est fermée, il garde les dernières valeurs et l'indique en haut ; il ne passe jamais à une autre fiche.
 - Si deux joueurs lancent un jet en même temps, les jets partent l'un après l'autre, chacun au bon nom.
@@ -150,6 +152,7 @@ Lancé depuis `relais/`, ce test vérifie le relais de bout en bout, avec une fa
 
 `outils/maquette-roll20.html` imite le chat Roll20 « classique » pour tester l'injection.
 Servez le dossier du projet (par exemple `python -m http.server 8798 --bind 127.0.0.1`), ouvrez la maquette,
+avec `?deux&iframe&bureau` pour deux fiches flottantes sur un plan,
 puis appelez `__pjpoche.envoyerDansChat("/r 1d20", "Thorin")` dans la console.
 **Seule une vraie partie confirme les sélecteurs.**
 

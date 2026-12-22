@@ -671,6 +671,112 @@
   }
 
   // ------------------------------------------------------------
+  // Barre des fiches : les ranger sans les fermer
+  // ------------------------------------------------------------
+  //
+  // PJPoche a besoin que les fiches soient ouvertes, pas qu'elles soient visibles. « Ranger »
+  // décale la fenêtre hors de l'écran : elle garde sa taille et tout ce qu'elle contient,
+  // donc la lecture, les PV et les jets marchent comme si elle était affichée.
+  // (display: none changerait ce que la fiche considère comme visible.)
+
+  const PERIODE_BARRE_MS = 1000;
+  const rangees = new Map(); // fenêtre → z-index au moment du rangement
+  let barreFiches = null;
+  let contenuBarre = "";
+
+  /** Les fenêtres de fiche ouvertes dans la page : { fenetre, perso }. */
+  function fenetresDeFiche() {
+    const vues = new Map();
+    for (const { racine, perso } of fichesOuvertes()) {
+      const fenetre = fenetreAutourDe(racine);
+      if (fenetre && perso && !vues.has(fenetre) && getComputedStyle(fenetre).display !== "none") vues.set(fenetre, perso);
+    }
+    return [...vues].map(([fenetre, perso]) => ({ fenetre, perso }));
+  }
+
+  function rangerFiche(fenetre) {
+    fenetre.style.setProperty("translate", "-300vw 0", "important");
+    rangees.set(fenetre, fenetre.style.zIndex);
+  }
+
+  function sortirFiche(fenetre) {
+    fenetre.style.removeProperty("translate");
+    rangees.delete(fenetre);
+  }
+
+  /** Affiche cette fiche devant les autres fenêtres, et range les autres fiches. */
+  function montrerSeule(fenetre) {
+    for (const f of fenetresDeFiche()) if (f.fenetre !== fenetre) rangerFiche(f.fenetre);
+    sortirFiche(fenetre);
+    const plans = [...document.querySelectorAll(".ui-dialog")].map((d) => Number(getComputedStyle(d).zIndex) || 0);
+    fenetre.style.zIndex = String(Math.max(...plans) + 1);
+  }
+
+  function boutonBarre(texte, enfonce, action) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.style.cssText =
+      "all: initial; box-sizing: border-box; max-width: 180px; padding: 6px 12px; border-radius: 7px; cursor: pointer; " +
+      "font: 600 14px/1.3 system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; " +
+      (enfonce ? "background: #fff; color: #241a18;" : "background: transparent; color: #fff;");
+    b.textContent = texte;
+    b.addEventListener("focus", () => (b.style.outline = b.matches(":focus-visible") ? "2px solid #ffd27a" : "none"));
+    b.addEventListener("blur", () => (b.style.outline = "none"));
+    b.addEventListener("click", () => {
+      action();
+      rafraichirBarre();
+    });
+    return b;
+  }
+
+  function rafraichirBarre() {
+    const fiches = fenetresDeFiche();
+    for (const [fenetre, plan] of rangees) {
+      // Fermée, ou remise au premier plan par Roll20 (rouverte depuis le journal) : elle redevient normale.
+      if (!fiches.some((f) => f.fenetre === fenetre) || fenetre.style.zIndex !== plan) sortirFiche(fenetre);
+    }
+
+    const contenu = JSON.stringify(fiches.map((f) => [f.perso, rangees.has(f.fenetre)]));
+    if (contenu === contenuBarre && (fiches.length === 0 || barreFiches?.isConnected)) return;
+    contenuBarre = contenu;
+    barreFiches?.remove();
+    if (fiches.length === 0) return;
+
+    barreFiches = bloc(
+      "position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 2147483646; display: flex; flex-wrap: wrap; " +
+      "justify-content: center; align-items: center; gap: 2px; max-width: 60vw; padding: 4px; border-radius: 10px; " +
+      "background: rgba(36,26,24,.92); box-shadow: 0 2px 10px rgba(0,0,0,.4); pointer-events: auto;"
+    );
+    barreFiches.id = "pjpoche-fiches";
+    barreFiches.setAttribute("role", "toolbar");
+    barreFiches.setAttribute("aria-label", "Fiches des personnages (PJPoche)");
+    for (const { fenetre, perso } of fiches) {
+      const affichee = !rangees.has(fenetre);
+      const b = boutonBarre(perso, affichee, () => (rangees.has(fenetre) ? montrerSeule(fenetre) : rangerFiche(fenetre)));
+      b.title = affichee ? `Ranger la fiche de ${perso}` : `Afficher la fiche de ${perso}`;
+      b.setAttribute("aria-pressed", String(affichee));
+      barreFiches.append(b);
+    }
+    if (fiches.length > 1 && fiches.some((f) => !rangees.has(f.fenetre))) {
+      const tout = boutonBarre("Tout ranger", false, () => fenetresDeFiche().forEach((f) => rangerFiche(f.fenetre)));
+      tout.style.color = "#ffd27a";
+      tout.title = "Libérer l'écran. Les fiches restent ouvertes pour les téléphones.";
+      barreFiches.append(tout);
+    }
+    document.body.append(barreFiches);
+  }
+
+  if (EST_CADRE_PRINCIPAL) {
+    setInterval(() => {
+      try {
+        rafraichirBarre();
+      } catch {
+        // La barre est un confort : elle ne doit jamais gêner les jets.
+      }
+    }, PERIODE_BARRE_MS);
+  }
+
+  // ------------------------------------------------------------
   // Liaison avec l'extension
   // ------------------------------------------------------------
 

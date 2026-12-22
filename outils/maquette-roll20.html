@@ -145,6 +145,20 @@
       }
     }
   </script>
+  <script>
+    // ?bureau : disposition proche de Roll20 — plan en fond, chat à droite, fiches en fenêtres flottantes.
+    if (location.search.includes("bureau")) {
+      document.head.insertAdjacentHTML("beforeend", `<style>
+        body { max-width: none; margin: 0; height: 100vh; overflow: hidden; background: #d9c79b repeating-linear-gradient(0deg, transparent 0 49px, #b9a570 49px 50px); }
+        body::before { content: ""; position: fixed; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 49px, #b9a570 49px 50px); }
+        h3 { display: none; } #textchat, #textchat-input, #speakingas { position: fixed; right: 0; width: 300px; box-sizing: border-box; background: #fff; }
+        #textchat { top: 0; height: calc(100vh - 110px); } #speakingas { bottom: 80px; } #textchat-input { bottom: 0; height: 80px; }
+        .ui-dialog { position: absolute; width: 430px; background: #fff; margin: 0 !important; }</style>`);
+      document.querySelectorAll(".ui-dialog").forEach((f, i) => {
+        f.style.left = `${40 + i * 460}px`; f.style.top = "40px"; f.style.zIndex = 100 + i;
+      });
+    }
+  </script>
   <script src="../extension/roll20.js"></script>
 </body>
 </html>
