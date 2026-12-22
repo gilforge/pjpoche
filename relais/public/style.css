@@ -36,15 +36,19 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
+/* Seul <main> défile : l'en-tête ne peut pas glisser sous la barre d'adresse du téléphone. */
+html { height: 100%; }
 body {
   margin: 0;
-  min-height: 100vh;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background: var(--grain) var(--fond);
   color: var(--encre);
   /* Écritures manuscrites déjà présentes sur iPhone, Android et Windows : rien à télécharger. */
   font: 16px/1.35 "Bradley Hand", "Noteworthy", "Segoe Print", casual, "Coming Soon", "Chalkboard SE", "Comic Neue", cursive;
   font-weight: 600;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 /* ---------- traits dessinés ---------- */
@@ -62,9 +66,7 @@ button:nth-child(4n), .tuile:nth-child(4n) { border-image-source: var(--cadre-4)
 /* ---------- en-tête ---------- */
 
 header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -94,7 +96,16 @@ h1 {
 h2 { font-size: 18px; margin: 0 0 8px; color: var(--accent); }
 #fiche h3 { font-size: 15px; color: var(--accent); margin: 14px 0 6px; }
 
-main { padding: 12px 16px 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; max-width: 640px; margin: 0 auto; }
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px max(16px, calc(50% - 304px)) 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 22px;
+}
 
 /* ---------- éléments communs ---------- */
 
@@ -262,7 +273,7 @@ pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.4 ui-monospace
 
 #message {
   position: fixed;
-  inset: auto 16px calc(16px + env(safe-area-inset-bottom));
+  inset: auto 16px 16px;
   z-index: 2;
   max-width: 608px;
   margin: 0 auto;

@@ -6,7 +6,7 @@
 <style>/*CROQUIS*/</style>
 <style>/*STYLE*/</style>
 <style>
-main { padding: 14px 18px 24px; }
+main { display: block; padding: 14px 18px 24px; }
 h2 { margin: 18px 0 6px; }
 p { margin: 6px 0; }
 #code { display: block; width: 250px; height: 250px; margin: 10px auto 4px; background: #fff; border-radius: 8px; overflow: hidden; }
@@ -78,7 +78,7 @@ function montrerGuide(oui) {
   $("guide").hidden = !oui;
   $("jeu").hidden = oui;
   if (oui) demander("preparer-extension");
-  scrollTo(0, 0);
+  document.querySelector("main").scrollTo(0, 0);
 }
 
 function afficher(e) {

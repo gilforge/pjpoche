@@ -268,7 +268,7 @@ function lireFiche(perso, { silencieux = false, bouton = null } = {}) {
     if (msg.indices) afficherIndices({ lectureFiche: msg.indices });
     if (!silencieux) {
       $("reglages").open = false;
-      scrollTo(0, 0);
+      document.querySelector("main").scrollTo(0, 0);
     }
     const n = msg.persos.length;
     return n > 0
@@ -306,7 +306,7 @@ function adopterFiche(perso, msg, silencieux) {
     $("reglages").open = false;
     ongletActif = "Principal";
     localStorage.setItem(STOCKAGE.onglet, ongletActif);
-    scrollTo(0, 0);
+    document.querySelector("main").scrollTo(0, 0);
   }
   const apres = JSON.stringify([msg.boutons, lireResumeMemorise()?.valeurs]);
   if (change || etaitEnChoix || !silencieux || avant !== apres) afficherFiche();
