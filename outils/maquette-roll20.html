@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Maquette du chat Roll20 (test local)</title>
+  <style>
+    body { font: 14px system-ui; margin: 20px; max-width: 520px; }
+    #textchat { border: 1px solid #ccc; height: 200px; overflow: auto; padding: 6px; margin-bottom: 8px; }
+    #textchat .message { padding: 2px 0; border-bottom: 1px dotted #ddd; }
+    #textchat-input textarea { width: 100%; height: 50px; }
+  </style>
+</head>
+<body>
+  <!-- Reproduit la structure du chat Roll20 « classique » que vise roll20.js.
+       Ce n'est pas Roll20 : seule une vraie partie confirme les sélecteurs. -->
+  <h3>Maquette du chat Roll20</h3>
+  <div id="textchat"><div class="content"></div></div>
+  <select id="speakingas">
+    <option value="player|-Joueur">Joueur</option>
+    <option value="character|-Thorin">Thorin</option>
+  </select>
+  <div id="textchat-input">
+    <textarea></textarea>
+    <button class="btn">Send</button>
+  </div>
+
+  <!-- Fausse fenêtre de fiche, sur le modèle des fiches Roll20 « classiques ». -->
+  <div class="ui-dialog" style="margin-top:16px;border:1px solid #ccc;padding:6px">
+    <div class="ui-dialog-titlebar"><span class="ui-dialog-title">Thorin</span></div>
+    <div class="charsheet">
+      <!-- Champs de la fiche, comme Roll20 les nomme (attr_<attribut>). -->
+      <input name="attr_hp" value="17"> / <input name="attr_hp_max" value="24">
+      <input name="attr_hp_temp" value="">
+      <input name="attr_ac" value="15"> <span name="attr_initiative_bonus">3</span>
+      <input name="attr_speed" value="9 m">
+      <input name="attr_strength" value="10"><span name="attr_strength_mod">0</span>
+      <input name="attr_dexterity" value="16"><span name="attr_dexterity_mod">3</span>
+      <input name="attr_constitution" value="14"><span name="attr_constitution_mod">2</span>
+      <input name="attr_intelligence" value="17"><span name="attr_intelligence_mod">3</span>
+      <input name="attr_wisdom" value="12"><span name="attr_wisdom_mod">1</span>
+      <input name="attr_charisma" value="8"><!-- modificateur absent : calculé par le téléphone -->
+      <button type="roll" name="roll_initiative"><span>Initiative</span></button>
+      <button type="roll" name="roll_strength_save"><span>Sauvegarde de Force</span></button>
+      <div style="display:none"><button type="roll" name="roll_npc_init">Init PNJ (masqué)</button></div>
+      <button type="roll" name="roll_dexterity_save"><span>Sauvegarde de Dextérité</span></button>
+      <button type="roll" name="roll_stealth"><span>Discrétion</span></button>
+      <button type="roll" name="roll_strength"><span>Force</span></button>
+      <div class="repcontainer" data-groupname="repeating_attack">
+        <!-- Comme sur la fiche 5e : un bouton visible, et des boutons techniques cachés dans la ligne. -->
+        <div class="repitem" data-reprowid="-MepeeEEE">
+          <button type="roll" name="roll_attack"><span name="attr_atkname">Épée courte</span></button>
+          <div style="display:none">
+            <button type="roll" name="roll_attack_dmg">dmg</button>
+            <button type="roll" name="roll_attack_crit">crit</button>
+            <button type="roll" name="roll_attack_dmg2">dmg2</button>
+            <button type="roll" name="roll_attack_ammo">ammo</button>
+          </div>
+        </div>
+        <div class="repitem" data-reprowid="-MabcAAA">
+          <button type="roll" name="roll_attack"><span name="attr_atkname">Hache   de guerre</span></button>
+        </div>
+        <div class="repitem" data-reprowid="-MabcBBB">
+          <button type="roll" name="roll_attack"><span name="attr_atkname">Arbalète</span></button>
+        </div>
+        <!-- L'attaque que la fiche crée pour un sort à dégâts. -->
+        <div class="repitem" data-reprowid="-MprojATK">
+          <button type="roll" name="roll_attack"><span name="attr_atkname">Projectile magique</span></button>
+          <div style="display:none">
+            <button type="roll" name="roll_attack_dmg">dmg</button>
+            <button type="roll" name="roll_attack_crit">crit</button>
+          </div>
+        </div>
+      </div>
+      <input name="attr_lvl1_slots_total" value="4"><input name="attr_lvl2_slots_total" value="3"><input name="attr_lvl3_slots_total" value="2"><input name="attr_lvl4_slots_total" value="0">
+      <div>
+      </div>
+      <div class="repcontainer" data-groupname="repeating_spell-cantrip" style="display:none">
+        <div class="repitem" data-reprowid="-MsortCCC">
+          <input type="hidden" name="attr_spellname" value="Main de mage">
+          <button type="roll" name="roll_spell">Lancer</button>
+        </div>
+      </div>
+      <div class="repcontainer" data-groupname="repeating_spell-1" style="display:none">
+        <div class="repitem" data-reprowid="-MsortDDD">
+          <input type="hidden" name="attr_spellname" value="Projectile magique">
+          <input type="hidden" name="attr_spellattackid" value="-MprojATK">
+          <select name="attr_spellattack"><option>None</option></select>
+          <input name="attr_spelldamage" value="3d4+3"><input name="attr_spellhealing" value="">
+          <input name="attr_spellhldie" value="1"><textarea name="attr_spellathigherlevels">Un trait de plus par niveau.</textarea>
+          <button type="roll" name="roll_spell">Lancer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Comportement imité : au clic, le message part avec l'identité choisie, puis la zone se vide.
+    const zone = document.querySelector("#textchat-input textarea");
+    document.querySelector("#textchat-input .btn").addEventListener("click", () => {
+      const texte = zone.value.trim();
+      if (!texte) return;
+      const publier = (suffixe = "") => {
+        const ligne = document.createElement("div");
+        ligne.className = "message";
+        // Comme on ignore quand Roll20 lit l'identité, on la lit au plus tard : cas le plus défavorable.
+        ligne.textContent = `${document.getElementById("speakingas").selectedOptions[0].textContent} : ${texte}${suffixe}`;
+        document.querySelector("#textchat .content").append(ligne);
+      };
+      zone.value = "";
+      if (!texte.includes("-MprojATK") && !texte.includes("-MsortDDD")) return publier();
+      // Sort améliorable : Roll20 demande le niveau. Fenêtre imitée, structure réelle non vérifiée.
+      setTimeout(() => {
+        const f = document.createElement("div");
+        f.className = "ui-dialog question";
+        f.innerHTML = `<div class="ui-dialog-content"><p>Cast at what level?</p><select>${[1, 2, 3, 4, 5, 6, 7, 8, 9]
+          .map((n) => `<option value="${n - 1}">Level ${n}</option>`).join("")}</select></div><button>Cancel</button><button>Submit</button>`;
+        f.lastChild.addEventListener("click", () => {
+          const n = f.querySelector("select").selectedOptions[0].textContent;
+          f.remove();
+          setTimeout(() => publier(` [${n}]`), 100);
+        });
+        document.body.append(f);
+      }, 200);
+    });
+  </script>
+  <script>
+    // ?deux : une seconde fiche (Elara) est ouverte AVANT celle de Thorin.
+    if (location.search.includes("deux")) {
+      const thorin = document.querySelector(".ui-dialog");
+      const elara = thorin.cloneNode(true);
+      elara.querySelector(".ui-dialog-title").textContent = "Elara";
+      elara.querySelector('[name="attr_hp"]').value = "9";
+      elara.querySelector('[name="attr_hp_max"]').value = "11";
+      elara.querySelector('[data-reprowid="-MabcAAA"]').remove();
+      thorin.before(elara);
+      document.getElementById("speakingas").add(new Option("Elara", "character|-Elara"));
+    }
+    // ?iframe : la fiche est déplacée dans une iframe sans src, comme sur Roll20 aujourd'hui.
+    if (location.search.includes("iframe")) {
+      for (const fiche of document.querySelectorAll(".charsheet")) {
+        const cadre = document.createElement("iframe");
+        cadre.style.cssText = "width:100%;height:300px";
+        fiche.before(cadre);
+        cadre.contentDocument.body.append(fiche);
+      }
+    }
+  </script>
+  <script src="../extension/roll20.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "pjpoche-relais",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Relais local entre la page téléphone et l'extension Chrome branchée sur Roll20.",
+  "type": "module",
+  "main": "serveur.js",
+  "scripts": {
+    "start": "node serveur.js",
+    "test": "node test/test-relais.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "qrcode-terminal": "^0.12.0",
+    "ws": "^8.18.0"
+  }
+}

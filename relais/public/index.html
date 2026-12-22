@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f1e7d0">
+  <title>PJPoche</title>
+  <script>
+    document.documentElement.dataset.theme = localStorage.getItem("r20c.theme") === "sombre" ? "sombre" : "papier";
+  </script>
+  <link rel="stylesheet" href="croquis.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1 id="titre">PJPoche</h1>
+    <input id="filtre-fiche" type="search" autocomplete="off" placeholder="Chercher…" aria-label="Chercher dans la fiche" hidden>
+    <!-- Visible seulement en cas de souci ; le détail est dans Réglages. -->
+    <span id="alerte-liaison" hidden></span>
+  </header>
+
+  <main>
+    <section>
+      <div id="onglets-fiche" class="onglets"></div>
+      <div id="fiche"></div>
+    </section>
+
+    <section>
+      <h2>Commande libre</h2>
+      <form id="form-libre" class="ligne">
+        <input id="libre" type="text" autocomplete="off" autocapitalize="off" placeholder="/r 1d20+5 ou %{$perso|…}">
+        <button type="submit">Envoyer</button>
+      </form>
+    </section>
+
+    <details id="reglages">
+      <summary>Réglages</summary>
+
+      <h2>Personnage</h2>
+      <p class="mon-perso" id="mon-perso"></p>
+      <div class="ligne">
+        <button id="lire-fiche">Relire la fiche</button>
+        <button id="changer-perso">Changer de personnage</button>
+      </div>
+      <p class="aide espace">
+        La fiche doit être ouverte dans Roll20 sur le PC. À relire si elle change (nouvelle arme, nouveau sort…).
+        <span id="fiche-source"></span> <span id="resume-heure"></span>
+      </p>
+
+      <h2>Aspect</h2>
+      <div class="ligne">
+        <button data-choix-theme="papier">Papier</button>
+        <button data-choix-theme="sombre">Sombre</button>
+      </div>
+      <label class="bascule"><input id="tout-fiche" type="checkbox"> Afficher aussi les boutons cachés de la fiche</label>
+
+      <h2>Liaison</h2>
+      <div class="voyants">
+        <span class="voyant" id="voyant-relais"><i></i>Relais</span>
+        <span class="voyant" id="voyant-pont"><i></i>Extension</span>
+      </div>
+
+      <h2>Journal</h2>
+      <ol id="journal"></ol>
+
+      <div class="ligne">
+        <button id="diagnostic" class="discret">Diagnostic de la page Roll20</button>
+      </div>
+      <pre id="sortie-diagnostic" hidden></pre>
+      <p class="aide espace">PJPoche</p>
+    </details>
+  </main>
+
+  <div id="message" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
