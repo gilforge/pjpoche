@@ -2,3 +2,4 @@ node_modules/
 .cle
 .claude/
 *.log
+/PJPoche.exe

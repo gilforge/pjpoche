@@ -85,7 +85,7 @@ function verifierVersion(version) {
   if (version === VERSION_ATTENDUE || versionSignalee) return;
   versionSignalee = true;
   journaliser(
-    "Le relais du PC est une ancienne version : fermez sa fenêtre (ou Ctrl+C), relancez npm start, puis rechargez cette page.",
+    "Le relais du PC est une ancienne version : fermez-le, relancez PJPoche, puis rechargez cette page.",
     "ko"
   );
 }

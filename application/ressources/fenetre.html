@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="papier">
+<head>
+<meta charset="utf-8">
+<title>PJPoche</title>
+<style>/*CROQUIS*/</style>
+<style>/*STYLE*/</style>
+<style>
+main { padding: 14px 18px 24px; }
+h2 { margin: 18px 0 6px; }
+p { margin: 6px 0; }
+#code { display: block; width: 250px; height: 250px; margin: 10px auto 4px; background: #fff; border-radius: 8px; overflow: hidden; }
+#code svg { display: block; width: 100%; height: 100%; }
+.centre { text-align: center; }
+.petit { font-size: 14px; color: var(--doux); }
+.copie { user-select: all; overflow-wrap: anywhere; font: 14px/1.4 Consolas, monospace; }
+select { flex: 1; min-width: 0; padding: 9px; font: inherit; color: var(--encre); background: var(--fond); border: 2px solid var(--encre); border-radius: 7px 11px 8px 10px; }
+ol { margin: 8px 0; padding-left: 24px; } li { margin: 10px 0; } li button { margin-top: 5px; }
+.souci { color: var(--rouge); }
+</style>
+</head>
+<body>
+<header><h1>PJPoche</h1></header>
+<main>
+  <p id="souci" class="souci" role="alert" hidden></p>
+
+  <div id="jeu">
+    <div class="voyants">
+      <span class="voyant" id="v-pont"><i></i><span></span></span>
+      <span class="voyant" id="v-tel"><i></i><span></span></span>
+    </div>
+    <div id="acces">
+      <h2 class="centre">Scannez avec le téléphone</h2>
+      <div id="code"></div>
+      <p class="centre petit">Le téléphone doit être sur le même Wi-Fi que ce PC. Si Windows le demande, autorisez PJPoche sur les réseaux privés.</p>
+      <p class="centre copie" id="adresse"></p>
+    </div>
+    <h2>Roll20</h2>
+    <div class="ligne">
+      <select class="navigateur" aria-label="Navigateur"></select>
+      <button id="ouvrir">Ouvrir Roll20</button>
+    </div>
+    <p class="petit">Ouvrez votre partie, puis la fiche de chaque joueur dans la page.</p>
+    <div class="ligne">
+      <button id="voir-guide">Installer l'extension</button>
+      <button id="nouveau">Nouveau QR code</button>
+    </div>
+  </div>
+
+  <div id="guide" hidden>
+    <h2>Installer l'extension, une seule fois</h2>
+    <p>Elle relie Roll20 à PJPoche. <strong>Déjà installée ?</strong> Ouvrez votre navigateur et patientez 30 secondes.</p>
+    <div class="ligne"><select class="navigateur" aria-label="Navigateur"></select></div>
+    <ol>
+      <li>Collez cette adresse dans votre navigateur :<br><span class="copie" id="adresse-ext"></span><br><button data-copier="adresse-ext">Copier l'adresse</button></li>
+      <li>Activez le <strong>Mode développeur</strong> sur cette page.</li>
+      <li>Cliquez sur <strong>Charger l'extension non empaquetée</strong> et choisissez ce dossier :<br><span class="copie" id="dossier-ext"></span><br><button data-copier="dossier-ext">Copier le dossier</button></li>
+      <li>Si votre partie Roll20 était ouverte, rechargez-la avec F5.</li>
+    </ol>
+    <p id="attente" class="petit">En attente de l'extension… Cette page se fermera toute seule.</p>
+    <p class="petit">Ne supprimez pas ce dossier : le navigateur s'en sert à chaque démarrage.</p>
+    <button id="fermer-guide">Retour</button>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const demander = (action, champs = {}) => window.ipc.postMessage(JSON.stringify({ action, ...champs }));
+let guide = null; // null : pas encore décidé
+let etaitRelie = false;
+
+function voyant(id, actif, texte) {
+  $(id).classList.toggle("actif", actif);
+  $(id).lastElementChild.textContent = texte;
+}
+
+function montrerGuide(oui) {
+  guide = oui;
+  $("guide").hidden = !oui;
+  $("jeu").hidden = oui;
+  if (oui) demander("preparer-extension");
+  scrollTo(0, 0);
+}
+
+function afficher(e) {
+  const souci = e.portPris
+    ? "PJPoche tourne déjà, ou un autre programme occupe sa place. Fermez l'autre fenêtre : celle-ci prendra le relais."
+    : e.erreur || (e.navigateurs.length ? (e.adresse ? "" : "Ce PC n'est relié à aucun réseau : connectez-le au Wi-Fi.")
+      : "Aucun navigateur compatible trouvé. Installez Chrome, Edge, Brave ou Opera.");
+  $("souci").textContent = souci;
+  $("souci").hidden = !souci;
+
+  voyant("v-pont", e.pont, e.pont ? "Extension reliée" : "Extension absente");
+  voyant("v-tel", e.telephones > 0, e.telephones === 0 ? "Aucun téléphone" : e.telephones === 1 ? "1 téléphone" : `${e.telephones} téléphones`);
+
+  $("acces").hidden = !e.adresse || e.portPris;
+  if ($("adresse").textContent !== (e.adresse || "")) {
+    $("adresse").textContent = e.adresse || "";
+    $("code").innerHTML = e.qr || ""; // SVG fabriqué par PJPoche
+  }
+  for (const liste of document.querySelectorAll(".navigateur")) {
+    liste.replaceChildren(...e.navigateurs.map((n) => new Option(n, n, false, n === e.navigateur)));
+  }
+  $("ouvrir").disabled = $("voir-guide").disabled = e.navigateurs.length === 0;
+  $("adresse-ext").textContent = e.adresseExtensions || "";
+  $("dossier-ext").textContent = e.dossierExtension;
+  $("voir-guide").hidden = e.pont;
+
+  if (guide === null) montrerGuide(!e.dejaRelie && !e.pont && e.navigateurs.length > 0);
+  if (guide && e.pont && !etaitRelie) montrerGuide(false);
+  etaitRelie = e.pont;
+}
+
+$("ouvrir").onclick = () => demander("ouvrir-roll20");
+$("voir-guide").onclick = () => montrerGuide(true);
+$("fermer-guide").onclick = () => montrerGuide(false);
+$("nouveau").onclick = () => {
+  if (confirm("Créer un nouveau QR code ? Tous les téléphones devront le scanner à nouveau.")) demander("nouveau-code");
+};
+for (const liste of document.querySelectorAll(".navigateur")) liste.onchange = () => demander("navigateur", { nom: liste.value });
+for (const b of document.querySelectorAll("[data-copier]")) {
+  b.onclick = () => {
+    getSelection().selectAllChildren($(b.dataset.copier));
+    const texte = b.textContent;
+    b.textContent = document.execCommand("copy") ? "Copié" : "Faites Ctrl+C";
+    setTimeout(() => (b.textContent = texte), 1500);
+  };
+}
+demander("pret");
+</script>
+</body>
+</html>

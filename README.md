@@ -21,6 +21,7 @@ comme le ferait le joueur. Tout ce que le téléphone peut faire, on peut donc a
 
 | Dossier | Rôle |
 |---|---|
+| `application/` | **PJPoche.exe**, le programme Windows (Rust) : même relais, avec une fenêtre, sans Node.js. `construire.bat` le fabrique |
 | `demarrer.bat` | Lance le relais sous Windows par double-clic (installe les dépendances la première fois) |
 | `docs/` | Guide pour les joueurs, en une seule page HTML |
 | `relais/` | Serveur Node.js : sert la page téléphone et fait passer les actions vers l'extension |
@@ -160,6 +161,12 @@ Lancé depuis `relais/`, ce test vérifie le relais de bout en bout, avec une fa
 Servez le dossier du projet (par exemple `python -m http.server 8798 --bind 127.0.0.1`), ouvrez la maquette,
 puis appelez `__pjpoche.envoyerDansChat("/r 1d20", "Thorin")` dans la console.
 **Seule une vraie partie confirme les sélecteurs.**
+
+## Fabriquer PJPoche.exe
+
+Il faut Rust et les « Build Tools » C++ de Visual Studio, puis : `application\construire.bat`. Le fichier `PJPoche.exe` arrive à la racine.
+La page téléphone et l'extension sont embarquées dedans : refaites-le après toute modification de `relais/public/` ou `extension/`.
+Le même jeu de tests vérifie les deux relais ; pour l'exécutable, depuis `relais/` : `$env:EXE="..\PJPoche.exe"; npm.cmd test`.
 
 ## Limites connues
 

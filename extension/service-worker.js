@@ -83,7 +83,7 @@ function afficherEtat(connecte) {
   chrome.action.setBadgeText({ text: connecte ? "ON" : "OFF" });
   chrome.action.setBadgeBackgroundColor({ color: connecte ? "#2e7d32" : "#9e9e9e" });
   chrome.action.setTitle({
-    title: connecte ? "PJPoche : relié au relais" : "PJPoche : relais introuvable (lancez npm start)",
+    title: connecte ? "PJPoche : relié au relais" : "PJPoche : relais introuvable (lancez PJPoche)",
   });
 }
 

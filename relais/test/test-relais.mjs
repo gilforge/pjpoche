@@ -3,17 +3,26 @@
 
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 import WebSocket from "ws";
 
-const PORT = 8799;
+const PORT = Number(process.env.PORT_TEST) || 8799;
 const CLE = "cle-de-test";
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const serveur = spawn(process.execPath, ["serveur.js"], {
+// EXE=chemin/vers/PJPoche.exe teste le programme Windows au lieu du serveur Node.js.
+const [programme, options] = process.env.EXE
+  ? [path.resolve(process.env.EXE), ["--sans-fenetre"]]
+  : [process.execPath, ["serveur.js"]];
+const serveur = spawn(programme, options, {
   cwd: RACINE,
-  env: { ...process.env, PORT: String(PORT), CLE, SANS_QR: "1", DELAI_ACK_MS: "600" },
+  env: {
+    ...process.env, PORT: String(PORT), CLE, SANS_QR: "1", DELAI_ACK_MS: "600",
+    PJPOCHE_PORT: String(PORT), PJPOCHE_CLE: CLE, PJPOCHE_DELAI_ACK_MS: "600",
+    PJPOCHE_DONNEES: path.join(os.tmpdir(), "pjpoche-test"),
+  },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let journalServeur = "";
@@ -23,9 +32,9 @@ serveur.stderr.on("data", (d) => (journalServeur += d));
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Client WebSocket qui met les messages reçus dans une file. */
-function client(chemin) {
+function client(chemin, options = {}) {
   return new Promise((resoudre, rejeter) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${PORT}${chemin}`);
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}${chemin}`, options);
     const file = [];
     const attenteurs = [];
     ws.on("message", (d) => {
@@ -78,6 +87,15 @@ try {
   await cas("téléphone refusé sans la bonne clé", async () => {
     await assert.rejects(client("/telephone?cle=mauvaise"));
   });
+
+  if (process.env.EXE) {
+    await cas("une page web ne peut pas se faire passer pour l'extension", async () => {
+      await assert.rejects(client("/pont", { origin: "https://exemple.fr" }));
+      const ext = await client("/pont", { origin: "chrome-extension://abcdef" });
+      ext.close();
+      await attendre(100);
+    });
+  }
 
   const tel = await client(`/telephone?cle=${CLE}`);
 
