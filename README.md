@@ -10,7 +10,7 @@ Projet indépendant, non affilié à Roll20 ni à Wizards of the Coast. Essayé 
 la fiche 2024 et les autres jeux ne sont pas testés.
 
 ```
-Téléphone ──Wi-Fi──▶ Relais (PC, Node.js) ──▶ Extension Chrome ──▶ chat Roll20 ──▶ fiche
+Téléphone ──Wi-Fi──▶ PJPoche.exe (PC) ──▶ Extension du navigateur ──▶ chat Roll20 ──▶ fiche
           ◀──────── accusé de réception (ok / erreur) ◀──────────────────────┘
 ```
 
@@ -21,35 +21,26 @@ comme le ferait le joueur. Tout ce que le téléphone peut faire, on peut donc a
 
 | Dossier | Rôle |
 |---|---|
-| `application/` | **PJPoche.exe**, le programme Windows (Rust) : même relais, avec une fenêtre, sans Node.js. `construire.bat` le fabrique |
-| `demarrer.bat` | Lance le relais sous Windows par double-clic (installe les dépendances la première fois) |
+| `application/` | **PJPoche.exe**, le programme Windows (Rust) : relais et fenêtre avec le QR code. `construire.bat` le fabrique |
 | `docs/` | Guide pour les joueurs, en une seule page HTML |
-| `relais/` | Serveur Node.js : sert la page téléphone et fait passer les actions vers l'extension |
-| `relais/public/` | La page téléphone |
-| `extension/` | Extension Chrome à installer sur le PC où Roll20 est ouvert |
+| `relais/` | Le même relais en Node.js, pratique pour développer (la page est relue à chaque chargement), et les tests |
+| `relais/public/` | La page téléphone, embarquée dans PJPoche.exe |
+| `extension/` | Extension pour Chrome, Edge, Brave ou Opera, à installer sur le PC où Roll20 est ouvert |
 | `outils/maquette-roll20.html` | Fausse page de chat pour tester l'extension hors Roll20 |
+| `demarrer.bat` | Lance le relais Node.js par double-clic |
 
-## Installation (une fois)
+## Installation et séance
 
-1. **Node.js 20 ou plus** installé.
-2. **Extension** : dans Chrome (ou Edge), ouvrez `chrome://extensions`, activez le **mode développeur**,
-   cliquez **Charger l'extension non empaquetée** et choisissez le dossier `extension/`.
-   Une icône « PJPoche » apparaît, avec un badge `OFF` tant que le relais ne tourne pas.
+Voir le [guide](https://gilforge.github.io/pjpoche/). En bref : ouvrir `PJPoche.exe`, ajouter l'extension en mode développeur
+(PJPoche l'écrit dans `Documents\PJPoche\extension`), ouvrir la partie et les fiches, scanner le QR code.
+La clé du QR code et les réglages sont dans `%LOCALAPPDATA%\PJPoche`.
 
-## Lancer une séance
+### Avec Node.js, pour développer
 
-1. Double-cliquez sur `demarrer.bat`. Ou, à la main, depuis `relais/` : `npm install` la première fois, puis `npm start`.
-   (Si PowerShell refuse `npm`, tapez `npm.cmd`.)
-   - Au premier lancement, Windows demande d'autoriser Node.js sur le réseau : cochez **Réseaux privés**.
-   - Votre Wi-Fi doit être réglé en réseau **privé** dans Windows (Paramètres → Réseau → propriétés du Wi-Fi), sinon le téléphone ne pourra pas joindre le PC.
-2. Le badge de l'extension passe à `ON` (en quelques secondes).
-3. Ouvrez votre partie Roll20 dans Chrome. **Si elle était déjà ouverte, rechargez-la (F5)** après l'installation de l'extension.
-4. Sur le téléphone (même Wi-Fi), scannez le QR code affiché par le relais, ou tapez l'adresse `http://192.168.x.x:8787/?cle=…` qu'il affiche.
-   La clé est mémorisée dans `relais/.cle` : elle reste la même d'un lancement à l'autre (supprimez ce fichier pour en créer une nouvelle).
-5. Dans les Réglages de la page téléphone, les deux voyants **Relais** et **Extension** doivent être verts.
-   (« Extension » vert veut dire que l'extension est reliée au relais, pas qu'un onglet Roll20 est ouvert.)
-6. Sur le PC, ouvrez la fiche du personnage dans Roll20. Le téléphone affiche les fiches ouvertes :
-   touchez **votre personnage**. Le téléphone s'en souvient ensuite.
+1. **Node.js 20 ou plus**, puis dans `relais/` : `npm install` et `npm start` (si PowerShell refuse `npm`, tapez `npm.cmd`), ou `demarrer.bat`.
+   PJPoche.exe doit être fermé : les deux utilisent le port 8787.
+2. Chargez le dossier `extension/` du dépôt dans le navigateur, à la place de celui écrit par PJPoche.
+3. La clé est dans `relais/.cle` : supprimez ce fichier pour en créer une nouvelle.
 
 ## Plusieurs joueurs sur le même PC
 
@@ -135,18 +126,18 @@ L'écriture manuscrite est celle du téléphone : elle varie d'un modèle à l'a
 | Symptôme | Piste |
 |---|---|
 | Voyant **Relais** rouge | Le relais ne tourne pas, le téléphone n'est pas sur le même Wi-Fi, ou le pare-feu Windows bloque (réseau public ?) |
-| Voyant **Extension** rouge | Badge de l'extension sur `OFF` : relais arrêté. Rechargez l'extension dans `chrome://extensions` |
+| Voyant **Extension** rouge | Badge de l'extension sur `OFF` : PJPoche est fermé. Rechargez l'extension dans `chrome://extensions` |
 | Dégâts / Soins : « la fiche de … n'est pas ouverte » | Ouvrez la fiche du personnage dans Roll20 sur le PC, dans la page |
 | Jet « parti dans le chat », mais rien ou une erreur dans Roll20 | La commande `%{…}` ne correspond plus à la fiche : relisez la fiche depuis le téléphone |
 | « aucun bouton trouvé » | La fiche n'est pas ouverte sur le PC, ou Roll20 la construit autrement que prévu : le détail s'affiche dans Réglages, joignez-le à une issue |
 | Message « …turn tracker, but no valid token was selected! » | Jet d'initiative sans jeton sélectionné sur la carte du PC. Le jet est bon, seul l'ajout automatique à l'ordre de tour échoue |
 | « script absent de l'onglet Roll20 » | Rechargez la page Roll20 (F5) |
-| « Le relais du PC est une ancienne version » | Fermez la fenêtre du relais (ou Ctrl+C), relancez-le, rechargez la page du téléphone |
+| « Le relais du PC est une ancienne version » | Fermez PJPoche, ouvrez la dernière version, rechargez la page du téléphone |
 | « zone de chat introuvable » ou « pas envoyé » | Roll20 a une structure de page différente de celle prévue. Touchez **Diagnostic de la page Roll20** dans les Réglages et joignez le résultat à une issue (il peut contenir des noms de personnages) |
 | Le jet part mais au nom du joueur | Normal si le nom du personnage ne correspond pas exactement à une entrée de la liste « Parler en tant que » |
 
 Journaux utiles :
-- **Relais** : la fenêtre où tourne `npm start`.
+- **Relais** : la fenêtre où tourne `npm start` (PJPoche.exe ne tient pas de journal).
 - **Extension** : `chrome://extensions` → PJPoche → « service worker » → Console.
 - **Page Roll20** : F12 → Console.
 
