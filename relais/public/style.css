@@ -85,7 +85,10 @@ h1 {
   line-height: 1.3;
   color: var(--accent);
 }
-#filtre-fiche { flex: 0 1 46%; min-width: 0; padding: 6px 10px; }
+#recherche { flex: 0 1 50%; min-width: 0; display: flex; gap: 6px; }
+#filtre-fiche { flex: 1; min-width: 0; padding: 6px 10px; }
+#filtre-fiche::-webkit-search-cancel-button { display: none; }
+#vider-filtre { flex: none; width: 42px; min-height: 0; padding: 0; line-height: 1; }
 #alerte-liaison { flex: 1 0 100%; font-size: 14px; color: var(--rouge); }
 
 h2 { font-size: 18px; margin: 0 0 8px; color: var(--accent); }
@@ -138,7 +141,7 @@ button.echec { outline: 2px solid var(--rouge); outline-offset: 3px; }
   display: grid;
   place-items: center;
   min-height: 38px;
-  padding: 2px 8px;
+  padding: 2px 5px;
   font-size: 14px;
   background: none;
 }
@@ -198,9 +201,15 @@ button.echec { outline: 2px solid var(--rouge); outline-offset: 3px; }
 .caracs .tuile:nth-child(even) small { transform: rotate(1.8deg); }
 button.tuile { background: repeating-linear-gradient(-52deg, var(--hachure) 0 1px, transparent 1px 7px) var(--lavis); }
 
-.pv-controles { margin: 0; }
-.pv-controles #pv-valeur { flex: 1 1 100%; }
-.pv-controles button { flex: 1; padding: 8px 4px; }
+/* Une seule ligne, juste sous les PV. */
+.pv-controles { grid-column: span 3; display: grid; grid-template-columns: minmax(52px, 1fr) repeat(3, auto); gap: 8px; }
+.pv-controles #pv-valeur { min-width: 0; padding: 8px 6px; text-align: center; }
+.pv-controles button { padding: 6px 9px; font-size: 15px; white-space: nowrap; }
+.pv-controles input::-webkit-inner-spin-button { display: none; }
+
+.survie { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; }
+.survie:empty { display: none; }
+.survie button { padding: 6px; font-size: 15px; line-height: 1.2; }
 
 /* ---------- choix du personnage ---------- */
 

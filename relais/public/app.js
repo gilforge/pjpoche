@@ -360,8 +360,9 @@ function rendreChoixPerso() {
 }
 
 // Rangement en onglets, comme sur la fiche D&D 5e.
-const ORDRE_ONGLETS = ["Principal", "Attaques", "Sorts", "Sauvegardes", "Caractéristiques", "Compétences", "Capacités", "Inventaire", "Divers", "PNJ", "Dés"];
-const CARACTERISTIQUES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
+const ORDRE_ONGLETS = ["Principal", "Attaques", "Sorts", "Sauvegardes", "Compétences", "Capacités", "Inventaire", "Divers", "PNJ", "Dés"];
+/** Jets placés à la main dans l'onglet Principal : pas de doublon ailleurs, mais la recherche les trouve. */
+const JETS_PRINCIPAUX = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma", "hit_dice", "death_save"];
 const COMPETENCES = [
   "acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation",
   "investigation", "medicine", "nature", "perception", "performance", "persuasion", "religion",
@@ -376,9 +377,9 @@ function ongletDe(b) {
   if (g.startsWith("repeating_npc") || (!g && n.startsWith("npc"))) return "PNJ";
   if (g === "repeating_inventory") return "Inventaire";
   if (g) return "Capacités";
+  if (JETS_PRINCIPAUX.includes(n)) return "Principal";
   if (n.includes("save") && !n.includes("death")) return "Sauvegardes";
   if (COMPETENCES.some((c) => n.startsWith(c))) return "Compétences";
-  if (CARACTERISTIQUES.some((c) => n.startsWith(c))) return "Caractéristiques";
   return "Divers";
 }
 
@@ -575,7 +576,8 @@ function afficherFiche() {
   $("fiche-source").textContent = donnees ? `Fiche lue à ${heureCourte(donnees.lue)}.` : "";
 
   const enChoix = Boolean(choix) || !donnees;
-  $("filtre-fiche").hidden = enChoix;
+  $("recherche").hidden = enChoix;
+  $("vider-filtre").hidden = !$("filtre-fiche").value;
   if (enChoix) {
     conteneur.append(rendreChoixPerso());
     return;
@@ -661,6 +663,10 @@ function afficherFiche() {
 $("lire-fiche").addEventListener("click", (e) => lireFiche(monPerso, { bouton: e.currentTarget }));
 $("changer-perso").addEventListener("click", (e) => lireFiche(null, { bouton: e.currentTarget }));
 $("filtre-fiche").addEventListener("input", afficherFiche);
+$("vider-filtre").addEventListener("click", () => {
+  $("filtre-fiche").value = "";
+  afficherFiche();
+});
 $("tout-fiche").addEventListener("change", afficherFiche);
 
 // ------------------------------------------------------------
@@ -774,10 +780,9 @@ function rendrePrincipal(boutons) {
     const p = document.createElement("p");
     p.className = "aide";
     p.textContent = "Résumé indisponible : relisez la fiche depuis les Réglages (fiche ouverte sur le PC).";
-    bloc.append(p);
-    return bloc;
+    bloc.append(p); // les jets restent utilisables, sans les valeurs
   }
-  const v = resume.valeurs || {};
+  const v = resume?.valeurs || {};
 
   // PV, CA, initiative, vitesse
   const pv = Number(v.hp);
@@ -788,8 +793,10 @@ function rendrePrincipal(boutons) {
 
   const stats = document.createElement("div");
   stats.className = "stats";
+  const controles = document.createElement("div");
   stats.append(
     tuile("PV", `${aff(v.hp)} / ${aff(v.hp_max)}`, temp, null, `pv ${etatPv}`),
+    controles,
     tuile("CA", aff(v.ac), "", null, "ca"),
     tuile("Initiative", signe(v.initiative_bonus), "", trouverJet(boutons, "initiative")),
     tuile("Vitesse", aff(v.speed))
@@ -802,8 +809,7 @@ function rendrePrincipal(boutons) {
   }
 
   // Dégâts, soins, ou nouvelle valeur : écrits dans la fiche ouverte sur le PC
-  const controles = document.createElement("div");
-  controles.className = "ligne pv-controles";
+  controles.className = "pv-controles";
   const champ = document.createElement("input");
   champ.type = "number";
   champ.inputMode = "numeric";
@@ -811,7 +817,7 @@ function rendrePrincipal(boutons) {
   champ.placeholder = "PV";
   champ.id = "pv-valeur";
   controles.append(champ);
-  for (const [genre, libelle, classe] of [["degats", "Dégâts", "danger"], ["soins", "Soins", "soin"], ["fixer", "Mettre à", ""]]) {
+  for (const [genre, libelle, classe] of [["degats", "Dégâts", "danger"], ["soins", "Soins", "soin"], ["fixer", "Fixer à", ""]]) {
     const b = document.createElement("button");
     b.textContent = libelle;
     if (classe) b.className = classe;
@@ -819,12 +825,19 @@ function rendrePrincipal(boutons) {
     controles.append(b);
   }
 
+  const survie = document.createElement("div");
+  survie.className = "survie";
+  for (const [nom, libelle] of [["hit_dice", "Dés de vie"], ["death_save", "Sauvegarde contre la mort"]]) {
+    const jet = trouverJet(boutons, nom);
+    if (jet) survie.append(boutonDeJet(jet, libelle, ""));
+  }
+
   const note = document.createElement("p");
   note.className = "aide";
   note.textContent = "Touchez l'initiative ou une caractéristique pour lancer le jet. Pour modifier les PV, la fiche doit être ouverte sur le PC.";
 
-  bloc.append(stats, controles, caracs, note);
-  if (resume.manquants) {
+  bloc.append(stats, caracs, survie, note);
+  if (resume?.manquants) {
     const alerte = document.createElement("p");
     alerte.className = "aide";
     alerte.textContent = `Valeurs introuvables sur la fiche : ${resume.manquants.join(", ")} (détails dans Réglages).`;

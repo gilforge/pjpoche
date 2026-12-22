@@ -14,7 +14,10 @@
 <body>
   <header>
     <h1 id="titre">PJPoche</h1>
-    <input id="filtre-fiche" type="search" autocomplete="off" placeholder="Chercher…" aria-label="Chercher dans la fiche" hidden>
+    <div id="recherche" hidden>
+      <input id="filtre-fiche" type="search" autocomplete="off" placeholder="Chercher…" aria-label="Chercher dans la fiche">
+      <button id="vider-filtre" aria-label="Vider la recherche" hidden>✕</button>
+    </div>
     <!-- Visible seulement en cas de souci ; le détail est dans Réglages. -->
     <span id="alerte-liaison" hidden></span>
   </header>

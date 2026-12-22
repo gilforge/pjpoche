@@ -1,5 +1,7 @@
 # PJPoche
 
+**PJPoche : Votre Personnage Joué, dans votre poche**
+
 Piloter depuis un téléphone les fiches de personnage **D&D 5e** d'une partie Roll20 en cours.
 Les jets passent par les boutons de la vraie fiche, et les modifications (PV…) sont écrites dans la vraie fiche.
 
@@ -68,7 +70,8 @@ Le premier onglet résume le personnage, lu sur sa fiche : nom, **PV** (avec les
 **initiative**, **vitesse**, et les six **caractéristiques** (modificateur en gros, valeur en petit).
 - Les PV passent en orange sous la moitié, en rouge sous le quart.
 - Toucher l'initiative ou une caractéristique lance le jet correspondant de la fiche.
-- Dégâts, Soins et « Mettre à » modifient les PV (voir plus bas).
+- **Dés de vie** et **Sauvegarde contre la mort** lancent les jets de la fiche.
+- Dégâts, Soins et « Fixer à » modifient les PV (voir plus bas).
 - Le résumé se relit tout seul toutes les 10 secondes, tant que la page est affichée sur le téléphone
   **et que la fiche reste ouverte sur le PC**. Fiche fermée : les dernières valeurs lues restent affichées, avec leur heure.
 
@@ -78,8 +81,9 @@ trouvés s'affiche dans Réglages, joignez-la à une issue.
 ## Les autres onglets
 
 L'extension relève tous les textes cliquables de la fiche, et le téléphone les range en onglets :
-Attaques, Sorts (par niveau), Sauvegardes, Caractéristiques, Compétences, Capacités, Inventaire, Divers.
-Le champ de recherche, à côté du nom, cherche dans tous les onglets à la fois.
+Attaques, Sorts (par niveau), Sauvegardes, Compétences, Capacités, Inventaire, Divers.
+Le champ de recherche, à côté du nom, cherche dans tous les onglets à la fois ; le ✕ le vide.
+Les caractéristiques sont dans l'onglet Principal.
 
 Une arme ou un sort forme **une seule carte** : le gros bouton lance l'attaque ou le sort, et les petits boutons
 en dessous donnent les jets annexes que la fiche garde cachés (Dégâts, Critique, Dégâts 2).
@@ -109,7 +113,7 @@ Aucun script Mod n'est nécessaire, mais **la fiche doit être ouverte**.
 |---|---|
 | Dégâts 5 | Retire 5 PV, d'abord sur les PV temporaires, sans descendre sous 0 |
 | Soins 5 | Rend 5 PV, sans dépasser le maximum |
-| Mettre à 12 | Remplace les PV actuels par 12 (correction, repos long…) |
+| Fixer à 12 | Remplace les PV actuels par 12 (correction, repos long…) |
 
 ## Lanceur de dés
 
